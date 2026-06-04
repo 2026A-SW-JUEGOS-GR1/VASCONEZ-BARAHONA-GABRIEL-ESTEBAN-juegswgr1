@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cuota Letal - Top-Down Phaser 3</title>
+
+    <style>
+      /* ====== Estética "terminal espacial" ====== */
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background-color: #000000;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-family: "Courier New", monospace;
+        overflow: hidden;
+      }
+      #game-container canvas {
+        /* Brillo verdoso tipo monitor antiguo */
+        box-shadow: 0 0 25px rgba(0, 255, 100, 0.35);
+        image-rendering: pixelated; /* mantiene los tiles 8x8 nítidos al escalar */
+      }
+    </style>
+
+    <!-- Phaser 3 desde CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+  </head>
+  <body>
+    <div id="game-container"></div>
+
+    <script>
+      // =====================================================================
+      //  CUOTA LETAL  —  Juego Top-Down en Phaser 3
+      // ---------------------------------------------------------------------
+      //  Narrativa: Eres un trabajador espacial atrapado en una nave
+      //  abandonada. Debes recoger 5 piezas de chatarra y alcanzar la salida
+      //  antes de que el monstruo del casco te atrape. Si te toca, mueres.
+      // =====================================================================
+
+      // ---- Constantes globales del mundo ----
+      const TILE = 64; // tamaño en pantalla de cada celda (los PNG son 8x8 escalados)
+      const PLAYER_SPEED = 200; // velocidad del jugador (px/s)
+      const MONSTER_SPEED = 70; // velocidad del monstruo (lento, IA de persecución)
+      const TOTAL_SCRAP = 5; // chatarra necesaria para poder ganar
+
+      // ---------------------------------------------------------------------
+      //  MAPA LÓGICO (array 2D)
+      //  0 = piso | 1 = pared (colisión) | 2 = chatarra | 3 = salida
+      //  13 columnas x 9 filas  ->  832 x 576 px
+      // ---------------------------------------------------------------------
+      const MAP = [
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1],
+        [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
+        [1, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1],
+        [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
+        [1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 2, 0, 1],
+        [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
+        [1, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      ];
+
+      const MAP_COLS = MAP[0].length;
+      const MAP_ROWS = MAP.length;
+      const WORLD_W = MAP_COLS * TILE;
+      const WORLD_H = MAP_ROWS * TILE;
+
+      // Utilidad: centro en píxeles de una celda (col, fila)
+      const cellCenter = (col, row) => ({
+        x: col * TILE + TILE / 2,
+        y: row * TILE + TILE / 2,
+      });
+
+      // =====================================================================
+      //  ESCENA 1 — MENÚ DE INICIO
+      // =====================================================================
+      class MenuScene extends Phaser.Scene {
+        constructor() {
+          super({ key: "MenuScene" });
+        }
+
+        create() {
+          this.cameras.main.setBackgroundColor("#000000");
+          const cx = this.scale.width / 2;
+          const cy = this.scale.height / 2;
+
+          // Título del juego
+          this.add
+            .text(cx, cy - 90, "CUOTA LETAL", {
+              fontFamily: "Courier New, monospace",
+              fontSize: "56px",
+              color: "#00ff66",
+              fontStyle: "bold",
+            })
+            .setOrigin(0.5);
+
+          // Breve narrativa / reglas
+          this.add
+            .text(
+              cx,
+              cy - 10,
+              "Recoge 5 piezas de chatarra y escapa por la salida.\nEvita al monstruo del casco... o serás su cuota.",
+              {
+                fontFamily: "Courier New, monospace",
+                fontSize: "18px",
+                color: "#7CFC9A",
+                align: "center",
+              }
+            )
+            .setOrigin(0.5);
+
+          // Llamado a la acción (parpadeante)
+          const prompt = this.add
+            .text(cx, cy + 80, "Presiona ENTER para iniciar el turno", {
+              fontFamily: "Courier New, monospace",
+              fontSize: "22px",
+              color: "#00ff66",
+            })
+            .setOrigin(0.5);
+
+          this.tweens.add({
+            targets: prompt,
+            alpha: 0,
+            duration: 600,
+            yoyo: true,
+            repeat: -1,
+          });
+
+          // ENTER -> arranca el nivel principal
+          this.input.keyboard.once("keydown-ENTER", () => {
+            this.scene.start("GameScene");
+          });
+        }
+      }
+
+      // =====================================================================
+      //  ESCENA 2 — JUEGO PRINCIPAL
+      // =====================================================================
+      class GameScene extends Phaser.Scene {
+        constructor() {
+          super({ key: "GameScene" });
+        }
+
+        // ---------- Carga de recursos ----------
+        preload() {
+          // Tiles estáticos (8x8 px cada uno)
+          this.load.image("floor", "assets/floor.png");
+          this.load.image("wall", "assets/wall.png");
+          this.load.image("scrap", "assets/scrap.png");
+          this.load.image("exit", "assets/exit.png");
+
+          // Spritesheets del jugador (480x480 por frame -> 12 frames c/u)
+          const playerCfg = { frameWidth: 480, frameHeight: 480 };
+          this.load.spritesheet("player_down", "assets/player_down.png", playerCfg);
+          this.load.spritesheet("player_up", "assets/player_up.png", playerCfg);
+          this.load.spritesheet("player_left", "assets/player_left.png", playerCfg);
+          this.load.spritesheet("player_right", "assets/player_right.png", playerCfg);
+
+          // Spritesheet del monstruo (64x64 por frame)
+          this.load.spritesheet("monster", "assets/monster.png", {
+            frameWidth: 64,
+            frameHeight: 64,
+          });
+
+          // Audio
+          this.load.audio("bgm", "assets/bgm_tension.mp3");
+          this.load.audio("sfx_pickup", "assets/sfx_pickup.ogg");
+          this.load.audio("sfx_gameover", "assets/sfx_gameover.ogg");
+          this.load.audio("sfx_win", "assets/sfx_win.ogg");
+        }
+
+        // ---------- Construcción del nivel ----------
+        create() {
+          this.score = 0; // chatarra recogida
+          this.gameEnded = false; // evita disparar fin de juego dos veces
+
+          // Límites del mundo físico al tamaño del mapa
+          this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
+
+          // --- Grupos de objetos ---
+          this.walls = this.physics.add.staticGroup();
+          this.scraps = this.physics.add.group();
+
+          // --- Pintar el mapa a partir del array lógico ---
+          for (let row = 0; row < MAP_ROWS; row++) {
+            for (let col = 0; col < MAP_COLS; col++) {
+              const { x, y } = cellCenter(col, row);
+              const tipo = MAP[row][col];
+
+              // Siempre dibujamos piso de fondo (excepto bajo paredes, opcional)
+              this.add.image(x, y, "floor").setDisplaySize(TILE, TILE).setDepth(0);
+
+              if (tipo === 1) {
+                // Pared sólida
+                this.walls
+                  .create(x, y, "wall")
+                  .setDisplaySize(TILE, TILE)
+                  .refreshBody()
+                  .setDepth(1);
+              } else if (tipo === 2) {
+                // Chatarra recolectable
+                const s = this.scraps
+                  .create(x, y, "scrap")
+                  .setDisplaySize(TILE * 0.55, TILE * 0.55)
+                  .setDepth(1);
+                s.body.setAllowGravity(false);
+              } else if (tipo === 3) {
+                // Puerta de salida
+                this.exit = this.physics.add
+                  .staticImage(x, y, "exit")
+                  .setDisplaySize(TILE, TILE)
+                  .refreshBody()
+                  .setDepth(1);
+              }
+            }
+          }
+
+          // --- Animaciones del jugador (4 direcciones) ---
+          const dirs = ["down", "up", "left", "right"];
+          dirs.forEach((d) => {
+            this.anims.create({
+              key: "walk_" + d,
+              frames: this.anims.generateFrameNumbers("player_" + d, {
+                start: 0,
+                end: 11,
+              }),
+              frameRate: 12,
+              repeat: -1,
+            });
+          });
+
+          // --- Animación en loop del monstruo ---
+          this.anims.create({
+            key: "monster_idle",
+            frames: this.anims.generateFrameNumbers("monster", { start: 0, end: 7 }),
+            frameRate: 8,
+            repeat: -1,
+          });
+
+          // --- Jugador --- (inicia en la celda 1,1)
+          const pStart = cellCenter(1, 1);
+          this.player = this.physics.add.sprite(pStart.x, pStart.y, "player_down");
+          this.player.setScale(0.1); // 480px -> ~48px en pantalla
+          this.player.body.setSize(280, 320); // hitbox ajustada (en px de la fuente)
+          this.player.body.setOffset(100, 120);
+          this.player.setCollideWorldBounds(true);
+          this.player.setDepth(5);
+          this.lastDir = "down";
+
+          // --- Monstruo --- (esquina opuesta, celda 11,7)
+          const mStart = cellCenter(11, 7);
+          this.monster = this.physics.add.sprite(mStart.x, mStart.y, "monster");
+          this.monster.setScale(0.85);
+          this.monster.body.setSize(44, 44);
+          this.monster.setCollideWorldBounds(true);
+          this.monster.setDepth(5);
+          this.monster.play("monster_idle");
+
+          // --- Colisiones e interacciones físicas ---
+          this.physics.add.collider(this.player, this.walls);
+          this.physics.add.collider(this.monster, this.walls);
+          this.physics.add.overlap(
+            this.player,
+            this.scraps,
+            this.collectScrap,
+            null,
+            this
+          );
+          this.physics.add.overlap(
+            this.player,
+            this.exit,
+            this.reachExit,
+            null,
+            this
+          );
+          // El monstruo te toca -> derrota
+          this.physics.add.overlap(
+            this.player,
+            this.monster,
+            this.caughtByMonster,
+            null,
+            this
+          );
+
+          // --- Cámara ---
+          this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
+          this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
+
+          // --- HUD (marcador fijo en pantalla) ---
+          this.hud = this.add
+            .text(12, 10, "Chatarra: 0/" + TOTAL_SCRAP, {
+              fontFamily: "Courier New, monospace",
+              fontSize: "22px",
+              color: "#00ff66",
+              backgroundColor: "#000000",
+              padding: { x: 8, y: 4 },
+            })
+            .setScrollFactor(0) // fijo respecto a la cámara
+            .setDepth(100);
+
+          // --- Audio ---
+          this.bgm = this.sound.add("bgm", { loop: true, volume: 0.4 });
+          this.bgm.play();
+          this.sfxPickup = this.sound.add("sfx_pickup");
+          this.sfxGameover = this.sound.add("sfx_gameover");
+          this.sfxWin = this.sound.add("sfx_win");
+
+          // --- Controles ---
+          this.cursors = this.input.keyboard.createCursorKeys();
+
+          // Detener la música si la escena se cierra (evita solapamientos)
+          this.events.once("shutdown", () => this.bgm && this.bgm.stop());
+        }
+
+        // ---------- Bucle principal ----------
+        update() {
+          if (this.gameEnded) return;
+
+          // --- Movimiento del jugador (4/8 direcciones con flechas) ---
+          const c = this.cursors;
+          let vx = 0;
+          let vy = 0;
+          if (c.left.isDown) vx = -PLAYER_SPEED;
+          else if (c.right.isDown) vx = PLAYER_SPEED;
+          if (c.up.isDown) vy = -PLAYER_SPEED;
+          else if (c.down.isDown) vy = PLAYER_SPEED;
+
+          this.player.setVelocity(vx, vy);
+
+          // Animación coherente con la dirección (prioridad vertical)
+          if (vy < 0) {
+            this.lastDir = "up";
+            this.player.play("walk_up", true);
+          } else if (vy > 0) {
+            this.lastDir = "down";
+            this.player.play("walk_down", true);
+          } else if (vx < 0) {
+            this.lastDir = "left";
+            this.player.play("walk_left", true);
+          } else if (vx > 0) {
+            this.lastDir = "right";
+            this.player.play("walk_right", true);
+          } else {
+            // Quieto: detiene la animación en el frame base de su última dirección
+            this.player.anims.stop();
+            this.player.setTexture("player_" + this.lastDir, 0);
+          }
+
+          // --- IA del monstruo: persecución lineal lenta ---
+          this.physics.moveToObject(this.monster, this.player, MONSTER_SPEED);
+        }
+
+        // ---------- Callbacks de interacción ----------
+        collectScrap(player, scrap) {
+          scrap.destroy();
+          this.score += 1;
+          this.hud.setText("Chatarra: " + this.score + "/" + TOTAL_SCRAP);
+          this.sfxPickup.play();
+
+          // Al completar la cuota, la salida se "activa" visualmente
+          if (this.score >= TOTAL_SCRAP && this.exit) {
+            this.exit.setTint(0x00ff66);
+            this.hud.setText(
+              "Chatarra: " + this.score + "/" + TOTAL_SCRAP + "  -> SALIDA ABIERTA"
+            );
+          }
+        }
+
+        reachExit() {
+          // Solo se gana si ya se recogió toda la chatarra
+          if (this.score >= TOTAL_SCRAP) {
+            this.endGame(true);
+          }
+        }
+
+        caughtByMonster() {
+          this.endGame(false);
+        }
+
+        // ---------- Fin de partida ----------
+        endGame(victory) {
+          if (this.gameEnded) return;
+          this.gameEnded = true;
+
+          this.physics.pause();
+          this.player.anims.stop();
+          this.bgm.stop();
+
+          if (victory) this.sfxWin.play();
+          else this.sfxGameover.play();
+
+          // Pequeña pausa para que se escuche el SFX antes de cambiar de escena
+          this.time.delayedCall(900, () => {
+            this.scene.start("GameOverScene", { victory });
+          });
+        }
+      }
+
+      // =====================================================================
+      //  ESCENA 3 — FIN DE JUEGO (victoria / derrota)
+      // =====================================================================
+      class GameOverScene extends Phaser.Scene {
+        constructor() {
+          super({ key: "GameOverScene" });
+        }
+
+        init(data) {
+          this.victory = !!data.victory;
+        }
+
+        create() {
+          this.cameras.main.setBackgroundColor("#000000");
+          const cx = this.scale.width / 2;
+          const cy = this.scale.height / 2;
+
+          const titulo = this.victory ? "VICTORIA" : "DERROTA";
+          const color = this.victory ? "#00ff66" : "#ff3b3b";
+          const sub = this.victory
+            ? "Escapaste con la cuota completa."
+            : "El monstruo cobró su cuota letal.";
+
+          this.add
+            .text(cx, cy - 60, titulo, {
+              fontFamily: "Courier New, monospace",
+              fontSize: "64px",
+              color: color,
+              fontStyle: "bold",
+            })
+            .setOrigin(0.5);
+
+          this.add
+            .text(cx, cy + 10, sub, {
+              fontFamily: "Courier New, monospace",
+              fontSize: "20px",
+              color: "#cccccc",
+            })
+            .setOrigin(0.5);
+
+          const prompt = this.add
+            .text(cx, cy + 80, "Presiona ENTER para reiniciar", {
+              fontFamily: "Courier New, monospace",
+              fontSize: "22px",
+              color: "#00ff66",
+            })
+            .setOrigin(0.5);
+
+          this.tweens.add({
+            targets: prompt,
+            alpha: 0,
+            duration: 600,
+            yoyo: true,
+            repeat: -1,
+          });
+
+          // ENTER -> vuelve a jugar
+          this.input.keyboard.once("keydown-ENTER", () => {
+            this.scene.start("GameScene");
+          });
+        }
+      }
+
+      // =====================================================================
+      //  CONFIGURACIÓN Y ARRANQUE DEL JUEGO
+      // =====================================================================
+      const config = {
+        type: Phaser.AUTO,
+        width: WORLD_W, // 832
+        height: WORLD_H, // 576
+        parent: "game-container",
+        pixelArt: true, // tiles 8x8 nítidos al escalar
+        physics: {
+          default: "arcade",
+          arcade: {
+            gravity: { x: 0, y: 0 }, // Top-Down: sin gravedad
+            debug: false,
+          },
+        },
+        scene: [MenuScene, GameScene, GameOverScene],
+      };
+
+      new Phaser.Game(config);
+    </script>
+  </body>
+</html>
