@@ -20,17 +20,46 @@ moviéndose con cautela por los pasillos.
 
 ## ¿Cuál es su objetivo?
 
-Su objetivo es **cumplir la cuota del turno: recolectar 5 piezas de chatarra**
-dispersas por la nave. La salida (una escotilla de emergencia) permanece bloqueada
-por protocolo corporativo y **solo se habilita cuando la cuota está completa** —se
-ilumina en verde para indicarlo. Recién entonces el operario puede dirigirse a la
-escotilla y escapar.
+Su objetivo es **cumplir la cuota de chatarra de cada sector** de la nave (de 3 a 7
+piezas según se adentra). La salida (una escotilla de emergencia) permanece
+bloqueada por protocolo corporativo y **solo se habilita cuando la cuota del sector
+está completa** —se ilumina en verde para indicarlo. Recién entonces el operario
+puede cruzar la escotilla hacia el siguiente sector, y tras superar los cinco,
+escapar de la nave.
 
-- **Victoria:** recoger las 5 piezas (cuota completa) **y** alcanzar la escotilla.
-- **Derrota:** ser alcanzado por el monstruo que acecha en el casco.
+- **Victoria:** completar la cuota de chatarra de **cada uno de los 5 sectores** y
+  alcanzar la escotilla del último.
+- **Derrota:** ser alcanzado por cualquiera de los monstruos que acechan en el casco.
 
-El marcador (HUD) "Chatarra: X/5" mantiene siempre visible el progreso hacia la
-cuota, convirtiendo cada pieza recogida en un avance tangible hacia la libertad.
+El marcador (HUD) "Nivel X/5 · Chatarra: X/N" mantiene siempre visible el sector
+actual y el progreso hacia la cuota, convirtiendo cada pieza recogida en un avance
+tangible hacia la libertad.
+
+## Progresión por niveles (sectores de la nave)
+
+El turno no se cumple en una sola sala: el operario debe atravesar **5 sectores**
+encadenados de la nave, cada uno con su propia cuota. Al cumplir la cuota de un
+sector, la escotilla lo lleva al siguiente, más profundo y peligroso. La presión
+corporativa se traduce en dificultad creciente:
+
+| Sector | Nombre | Cuota (chatarra) | Monstruos |
+|:------:|--------|:----------------:|:---------:|
+| 1 | Cubierta de Carga | 3 | 1 |
+| 2 | Sala de Máquinas | 4 | 1 |
+| 3 | Laberinto de Conductos | 5 | 2 |
+| 4 | Bodega Colapsada | 6 | 2 |
+| 5 | Núcleo de Reciclaje | 7 | 3 |
+
+Cada sector tiene un **diseño de mapa distinto** (distinta disposición de mamparos
+y pilares), **más chatarra que recolectar** y **más criaturas persiguiéndote**, de
+modo que adentrarse en la nave se siente cada vez más asfixiante. Solo quien limpia
+los cinco sectores y alcanza la escotilla final escapa con vida; ser atrapado en
+cualquier sector termina el turno de inmediato.
+
+> Detalle técnico: la cuota de cada nivel **no está escrita a mano**, se deduce
+> contando las piezas de chatarra del propio mapa (`countScrap` en `levels.js`).
+> Editar un mapa actualiza su cuota automáticamente, evitando inconsistencias entre
+> el diseño y el marcador.
 
 ## ¿Qué justifica el entorno?
 

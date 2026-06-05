@@ -2,37 +2,29 @@
 //  config.js  —  Constantes globales y datos del mundo
 // ---------------------------------------------------------------------
 //  Centraliza la configuración del juego para que las escenas no
-//  repitan números mágicos. Cualquier ajuste de balance (velocidades,
-//  cuota, tamaño de celda) o de mapa se hace aquí.
+//  repitan números mágicos. El balance (velocidades, tamaño de celda)
+//  vive aquí; el diseño de cada nivel vive en levels.js.
+// ---------------------------------------------------------------------
+//  NOTA: Todos los niveles comparten la misma cuadrícula (GRID_COLS x
+//  GRID_ROWS) para que los límites del mundo, la cámara y la física no
+//  cambien entre niveles. Solo varían el contenido del mapa, la
+//  cantidad de chatarra y el número de monstruos.
 // =====================================================================
 
 // ---- Parámetros de juego ----
 export const TILE = 64; // tamaño en pantalla de cada celda (los PNG son 8x8 escalados)
 export const PLAYER_SPEED = 200; // velocidad del jugador (px/s)
-export const MONSTER_SPEED = 70; // velocidad del monstruo (lento, IA de persecución)
-export const TOTAL_SCRAP = 5; // cuota de chatarra necesaria para escapar
+export const MONSTER_SPEED = 70; // velocidad base del monstruo (IA de persecución)
 
-// ---------------------------------------------------------------------
-//  MAPA LÓGICO (array 2D)
-//  0 = piso | 1 = pared (colisión) | 2 = chatarra | 3 = salida
-//  13 columnas x 9 filas  ->  832 x 576 px
-// ---------------------------------------------------------------------
-export const MAP = [
-  [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-  [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1],
-  [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
-  [1, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1],
-  [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
-  [1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 2, 0, 1],
-  [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
-  [1, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 1],
-  [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-];
+// ---- Dimensiones de la cuadrícula (constantes para todos los niveles) ----
+export const GRID_COLS = 13; // 13 columnas
+export const GRID_ROWS = 9; //  9 filas
+export const WORLD_W = GRID_COLS * TILE; // 832 px
+export const WORLD_H = GRID_ROWS * TILE; // 576 px
 
-export const MAP_COLS = MAP[0].length;
-export const MAP_ROWS = MAP.length;
-export const WORLD_W = MAP_COLS * TILE;
-export const WORLD_H = MAP_ROWS * TILE;
+// ---- Celda de aparición del jugador (abierta en todos los mapas) ----
+export const PLAYER_START_COL = 1;
+export const PLAYER_START_ROW = 1;
 
 // ---- Paleta "terminal espacial" reutilizable en la UI ----
 export const COLORS = {

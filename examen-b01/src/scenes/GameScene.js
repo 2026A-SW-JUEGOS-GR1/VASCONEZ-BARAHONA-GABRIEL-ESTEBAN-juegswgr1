@@ -1,28 +1,38 @@
 // =====================================================================
-//  GameScene.js  —  Nivel principal del juego
+//  GameScene.js  —  Nivel principal del juego (multinivel)
 // ---------------------------------------------------------------------
-//  Carga assets, construye el mapa desde el array lógico, gestiona al
-//  jugador (movimiento + animaciones direccionales), la IA del monstruo,
-//  el marcador de cuota (HUD), el audio y las condiciones de fin.
+//  Recibe el índice de nivel por init({ levelIndex }). Carga assets,
+//  construye el mapa del nivel desde su array lógico, gestiona al
+//  jugador (movimiento + animaciones direccionales), a uno o varios
+//  monstruos (IA de persecución), el marcador de cuota (HUD), el audio
+//  y las condiciones de avance / fin.
 // =====================================================================
 import {
   TILE,
   PLAYER_SPEED,
   MONSTER_SPEED,
-  TOTAL_SCRAP,
-  MAP,
-  MAP_COLS,
-  MAP_ROWS,
+  GRID_COLS,
+  GRID_ROWS,
   WORLD_W,
   WORLD_H,
+  PLAYER_START_COL,
+  PLAYER_START_ROW,
   COLORS,
   FONT,
   cellCenter,
 } from "../config.js";
+import { LEVELS, TOTAL_LEVELS, countScrap } from "../levels.js";
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
     super({ key: "GameScene" });
+  }
+
+  // Índice de nivel recibido al iniciar la escena (0 por defecto)
+  init(data) {
+    this.levelIndex =
+      data && Number.isInteger(data.levelIndex) ? data.levelIndex : 0;
+    this.level = LEVELS[this.levelIndex];
   }
 
   // ---------- Carga de recursos ----------
@@ -55,36 +65,39 @@ export default class GameScene extends Phaser.Scene {
 
   // ---------- Construcción del nivel ----------
   create() {
-    this.score = 0; // chatarra recogida
-    this.gameEnded = false; // evita disparar fin de juego dos veces
+    this.score = 0; // chatarra recogida en este nivel
+    this.quota = countScrap(this.level.map); // cuota deducida del mapa
+    this.gameEnded = false; // bloquea avance/fin duplicados
 
     this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
 
     this.createMap();
     this.createAnimations();
     this.createPlayer();
-    this.createMonster();
+    this.createMonsters();
     this.createColliders();
     this.createCamera();
     this.createHud();
     this.createAudio();
+    this.showLevelBanner();
 
     // Controles
     this.cursors = this.input.keyboard.createCursorKeys();
 
-    // Detener la música si la escena se cierra (evita solapamientos)
+    // Detener la música al cerrar la escena (evita solapamientos al cambiar de nivel)
     this.events.once("shutdown", () => this.bgm && this.bgm.stop());
   }
 
-  // ---------- Mapa a partir del array lógico ----------
+  // ---------- Mapa a partir del array lógico del nivel ----------
   createMap() {
     this.walls = this.physics.add.staticGroup();
     this.scraps = this.physics.add.group();
+    const map = this.level.map;
 
-    for (let row = 0; row < MAP_ROWS; row++) {
-      for (let col = 0; col < MAP_COLS; col++) {
+    for (let row = 0; row < GRID_ROWS; row++) {
+      for (let col = 0; col < GRID_COLS; col++) {
         const { x, y } = cellCenter(col, row);
-        const tipo = MAP[row][col];
+        const tipo = map[row][col];
 
         // Piso de fondo bajo todo
         this.add.image(x, y, "floor").setDisplaySize(TILE, TILE).setDepth(0);
@@ -117,7 +130,10 @@ export default class GameScene extends Phaser.Scene {
 
   // ---------- Animaciones ----------
   createAnimations() {
-    // Jugador: una animación de caminado por dirección
+    // Las animaciones son globales; si ya existen (al reiniciar la escena
+    // para el siguiente nivel) no se vuelven a crear.
+    if (this.anims.exists("walk_down")) return;
+
     ["down", "up", "left", "right"].forEach((d) => {
       this.anims.create({
         key: "walk_" + d,
@@ -130,7 +146,6 @@ export default class GameScene extends Phaser.Scene {
       });
     });
 
-    // Monstruo: animación en loop
     this.anims.create({
       key: "monster_idle",
       frames: this.anims.generateFrameNumbers("monster", { start: 0, end: 7 }),
@@ -141,7 +156,7 @@ export default class GameScene extends Phaser.Scene {
 
   // ---------- Jugador ----------
   createPlayer() {
-    const start = cellCenter(1, 1);
+    const start = cellCenter(PLAYER_START_COL, PLAYER_START_ROW);
     this.player = this.physics.add.sprite(start.x, start.y, "player_down");
     this.player.setScale(0.1); // 480px -> ~48px en pantalla
     this.player.body.setSize(280, 320); // hitbox ajustada (px de la fuente)
@@ -151,24 +166,28 @@ export default class GameScene extends Phaser.Scene {
     this.lastDir = "down";
   }
 
-  // ---------- Monstruo ----------
-  createMonster() {
-    const start = cellCenter(11, 7); // esquina opuesta al jugador
-    this.monster = this.physics.add.sprite(start.x, start.y, "monster");
-    this.monster.setScale(0.85);
-    this.monster.body.setSize(44, 44);
-    this.monster.setCollideWorldBounds(true);
-    this.monster.setDepth(5);
-    this.monster.play("monster_idle");
+  // ---------- Monstruos (uno o varios según el nivel) ----------
+  createMonsters() {
+    this.monsters = this.physics.add.group();
+
+    this.level.monsters.forEach(([col, row]) => {
+      const { x, y } = cellCenter(col, row);
+      const m = this.monsters.create(x, y, "monster");
+      m.setScale(0.85);
+      m.body.setSize(44, 44);
+      m.setCollideWorldBounds(true);
+      m.setDepth(5);
+      m.play("monster_idle");
+    });
   }
 
   // ---------- Colisiones e interacciones ----------
   createColliders() {
     this.physics.add.collider(this.player, this.walls);
-    this.physics.add.collider(this.monster, this.walls);
+    this.physics.add.collider(this.monsters, this.walls);
     this.physics.add.overlap(this.player, this.scraps, this.collectScrap, null, this);
     this.physics.add.overlap(this.player, this.exit, this.reachExit, null, this);
-    this.physics.add.overlap(this.player, this.monster, this.caughtByMonster, null, this);
+    this.physics.add.overlap(this.player, this.monsters, this.caughtByMonster, null, this);
   }
 
   // ---------- Cámara ----------
@@ -177,18 +196,54 @@ export default class GameScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
   }
 
-  // ---------- HUD (marcador de cuota) ----------
+  // ---------- HUD (nivel + marcador de cuota) ----------
   createHud() {
     this.hud = this.add
-      .text(12, 10, "Chatarra: 0/" + TOTAL_SCRAP, {
+      .text(12, 10, this.hudText(), {
         fontFamily: FONT,
-        fontSize: "22px",
+        fontSize: "20px",
         color: COLORS.green,
         backgroundColor: COLORS.black,
         padding: { x: 8, y: 4 },
       })
       .setScrollFactor(0) // fijo respecto a la cámara
       .setDepth(100);
+  }
+
+  hudText(extra = "") {
+    return (
+      `Nivel ${this.levelIndex + 1}/${TOTAL_LEVELS}  ·  ` +
+      `Chatarra: ${this.score}/${this.quota}${extra}`
+    );
+  }
+
+  // Banner temporal con el nombre del nivel
+  showLevelBanner() {
+    const banner = this.add
+      .text(
+        WORLD_W / 2,
+        WORLD_H / 2,
+        `NIVEL ${this.levelIndex + 1}\n${this.level.name}`,
+        {
+          fontFamily: FONT,
+          fontSize: "34px",
+          color: COLORS.green,
+          align: "center",
+          backgroundColor: "rgba(0,0,0,0.6)",
+          padding: { x: 20, y: 14 },
+        }
+      )
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(200);
+
+    this.tweens.add({
+      targets: banner,
+      alpha: 0,
+      delay: 900,
+      duration: 700,
+      onComplete: () => banner.destroy(),
+    });
   }
 
   // ---------- Audio ----------
@@ -206,8 +261,10 @@ export default class GameScene extends Phaser.Scene {
 
     this.handlePlayerMovement();
 
-    // IA del monstruo: persecución lineal lenta hacia el jugador
-    this.physics.moveToObject(this.monster, this.player, MONSTER_SPEED);
+    // IA: cada monstruo persigue lentamente al jugador
+    this.monsters.getChildren().forEach((m) => {
+      this.physics.moveToObject(m, this.player, MONSTER_SPEED);
+    });
   }
 
   handlePlayerMovement() {
@@ -245,22 +302,27 @@ export default class GameScene extends Phaser.Scene {
   collectScrap(player, scrap) {
     scrap.destroy();
     this.score += 1;
-    this.hud.setText("Chatarra: " + this.score + "/" + TOTAL_SCRAP);
     this.sfxPickup.play();
 
-    // Al completar la cuota, la salida se "activa" visualmente
-    if (this.score >= TOTAL_SCRAP && this.exit) {
+    if (this.score >= this.quota && this.exit) {
+      // Cuota cumplida: la salida se "activa" visualmente
       this.exit.setTint(0x00ff66);
-      this.hud.setText(
-        "Chatarra: " + this.score + "/" + TOTAL_SCRAP + "  -> SALIDA ABIERTA"
-      );
+      this.hud.setText(this.hudText("  -> SALIDA ABIERTA"));
+    } else {
+      this.hud.setText(this.hudText());
     }
   }
 
   reachExit() {
-    // Solo se gana si ya se cumplió la cuota
-    if (this.score >= TOTAL_SCRAP) {
-      this.endGame(true);
+    if (this.gameEnded) return;
+    // Solo cuenta si ya se cumplió la cuota del nivel
+    if (this.score < this.quota) return;
+
+    const isLastLevel = this.levelIndex >= TOTAL_LEVELS - 1;
+    if (isLastLevel) {
+      this.endGame(true); // victoria final
+    } else {
+      this.goToNextLevel();
     }
   }
 
@@ -268,9 +330,35 @@ export default class GameScene extends Phaser.Scene {
     this.endGame(false);
   }
 
-  // ---------- Fin de partida ----------
+  // ---------- Avanzar de nivel ----------
+  goToNextLevel() {
+    this.gameEnded = true;
+    this.physics.pause();
+    this.player.anims.stop();
+    this.bgm.stop();
+    this.sfxWin.play();
+
+    const aviso = this.add
+      .text(WORLD_W / 2, WORLD_H / 2, "NIVEL COMPLETADO", {
+        fontFamily: FONT,
+        fontSize: "40px",
+        color: COLORS.green,
+        backgroundColor: "rgba(0,0,0,0.7)",
+        padding: { x: 24, y: 16 },
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(200);
+
+    this.time.delayedCall(1200, () => {
+      aviso.destroy();
+      this.scene.start("GameScene", { levelIndex: this.levelIndex + 1 });
+    });
+  }
+
+  // ---------- Fin de partida (victoria final / derrota) ----------
   endGame(victory) {
-    if (this.gameEnded) return;
+    if (this.gameEnded && !victory) return; // ya avanzó/terminó por otra vía
     this.gameEnded = true;
 
     this.physics.pause();

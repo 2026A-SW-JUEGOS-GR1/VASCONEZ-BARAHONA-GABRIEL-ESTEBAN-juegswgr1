@@ -5,6 +5,7 @@
 //  Permite reiniciar la partida con ENTER.
 // =====================================================================
 import { COLORS, FONT } from "../config.js";
+import { TOTAL_LEVELS } from "../levels.js";
 
 export default class GameOverScene extends Phaser.Scene {
   constructor() {
@@ -23,8 +24,8 @@ export default class GameOverScene extends Phaser.Scene {
     const titulo = this.victory ? "VICTORIA" : "DERROTA";
     const color = this.victory ? COLORS.green : COLORS.red;
     const sub = this.victory
-      ? "Cumpliste la cuota y escapaste de la nave."
-      : "El monstruo cobro su cuota letal.";
+      ? `Superaste los ${TOTAL_LEVELS} sectores y escapaste de la nave.`
+      : "Un monstruo cobro su cuota letal.";
 
     this.add
       .text(cx, cy - 60, titulo, {

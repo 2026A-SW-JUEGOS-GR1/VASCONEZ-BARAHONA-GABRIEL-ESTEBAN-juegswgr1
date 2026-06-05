@@ -4,7 +4,8 @@
 //  Presenta la narrativa, las reglas, los controles y el objetivo de
 //  "cuota" antes de iniciar la partida de forma limpia (ENTER).
 // =====================================================================
-import { COLORS, FONT, TOTAL_SCRAP } from "../config.js";
+import { COLORS, FONT } from "../config.js";
+import { LEVELS, TOTAL_LEVELS, countScrap } from "../levels.js";
 
 export default class MenuScene extends Phaser.Scene {
   constructor() {
@@ -33,16 +34,21 @@ export default class MenuScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
+    // Cuota del primer y último nivel (deducidas del diseño de cada mapa)
+    const firstQuota = countScrap(LEVELS[0].map);
+    const lastQuota = countScrap(LEVELS[TOTAL_LEVELS - 1].map);
+
     // ---- Texto de bienvenida (premisa de la "cuota") ----
     const bienvenida =
       "La compañia no te deja salir hasta cumplir tu CUOTA del turno:\n" +
-      `recolectar ${TOTAL_SCRAP} piezas de chatarra dispersas por la nave.\n` +
+      "recolectar toda la chatarra dispersa por cada sector de la nave.\n" +
       "Solo cuando completes la cuota se habilitara la escotilla de salida.\n" +
-      "Pero algo se arrastra entre los restos del casco... si te alcanza,\n" +
+      `Son ${TOTAL_LEVELS} sectores: la cuota sube de ${firstQuota} a ${lastQuota} piezas y\n` +
+      "aparecen mas monstruos a medida que avanzas. Si te alcanzan,\n" +
       "la proxima chatarra del inventario seras tu.";
 
     this.add
-      .text(cx, 200, bienvenida, {
+      .text(cx, 190, bienvenida, {
         fontFamily: FONT,
         fontSize: "16px",
         color: COLORS.gray,
@@ -65,10 +71,10 @@ export default class MenuScene extends Phaser.Scene {
       .text(
         cx - 200,
         328,
-        `• Reune ${TOTAL_SCRAP}/${TOTAL_SCRAP} de chatarra.\n` +
-          "• Llega a la escotilla (brilla\n  en verde al cumplir la cuota).\n" +
-          "• Evita al monstruo a toda costa.\n" +
-          "• Si te toca: DERROTA.",
+        "• Reune toda la chatarra del\n  sector para cumplir la cuota.\n" +
+          "• Llega a la escotilla (brilla en\n  verde al cumplir la cuota).\n" +
+          `• Supera los ${TOTAL_LEVELS} sectores para escapar.\n` +
+          "• Evita a los monstruos: si te\n  tocan, es DERROTA.",
         {
           fontFamily: FONT,
           fontSize: "15px",
