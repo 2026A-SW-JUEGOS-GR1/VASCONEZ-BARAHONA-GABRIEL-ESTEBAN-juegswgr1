@@ -1,0 +1,136 @@
+{
+    "tags": null,
+    "alpha": 2.6319740648006342,
+    "beta": 1.6887442010943758,
+    "radius": 1157.9782913287186,
+    "target": [
+        0,
+        0.5,
+        0
+    ],
+    "inertialAlphaOffset": 0,
+    "inertialBetaOffset": 0,
+    "inertialRadiusOffset": 0,
+    "lowerBetaLimit": 0.01,
+    "upperBetaLimit": 3.1315926535897933,
+    "lowerTargetYLimit": null,
+    "inertialPanningX": 0,
+    "inertialPanningY": 0,
+    "pinchToPanMaxDistance": 20,
+    "panningOriginTarget": [
+        0,
+        0,
+        0
+    ],
+    "panningInertia": 0.9,
+    "zoomToMouseLocation": false,
+    "zoomOnFactor": 1,
+    "targetScreenOffset": [
+        0,
+        0
+    ],
+    "allowUpsideDown": true,
+    "useInputToRestoreState": true,
+    "restoreStateInterpolationFactor": 0,
+    "updateUpVectorFromRotation": false,
+    "rotation": [
+        0.36390290028527045,
+        0.49390030537136514,
+        0
+    ],
+    "speed": 2,
+    "position": [
+        -1003.8116637291176,
+        -135.76461896390475,
+        560.9882535032095
+    ],
+    "upVector": [
+        0,
+        1,
+        0
+    ],
+    "fov": 0.8,
+    "projectionPlaneTilt": 0,
+    "minZ": 1,
+    "maxZ": 10000,
+    "inertia": 0.9,
+    "mode": 0,
+    "layerMask": 268435455,
+    "fovMode": 0,
+    "cameraRigMode": 0,
+    "ignoreCameraMaxZ": false,
+    "name": "ArcRotateCamera",
+    "id": "f9ac7ceb-2da7-4343-b5ac-46e5cd1548bf",
+    "state": "",
+    "metadata": {
+        "sensorSize": 36,
+        "focalLength": 42.574003560703986,
+        "scripts": [
+            {
+                "enabled": true,
+                "key": "scripts/ProjArcRotate/CamaraControl.ts",
+                "_id": "0e66bc6a-f4a9-4529-b99c-507d02d588bb"
+            }
+        ]
+    },
+    "uniqueId": 1784399018279,
+    "type": "ArcRotateCamera",
+    "inputsmgr": {
+        "ArcRotateCameraKeyboardMoveInput": {
+            "tags": null,
+            "keysUp": [
+                38
+            ],
+            "keysDown": [
+                40
+            ],
+            "keysLeft": [
+                37
+            ],
+            "keysRight": [
+                39
+            ],
+            "keysReset": [
+                220
+            ],
+            "keysZoomIn": [
+                187,
+                107
+            ],
+            "keysZoomOut": [
+                189,
+                109
+            ],
+            "panningSensibility": 50,
+            "zoomingSensibility": 25,
+            "angularSpeed": 0.01,
+            "useAltToZoom": true
+        },
+        "ArcRotateCameraMouseWheelInput": {
+            "tags": null,
+            "wheelPrecision": 3,
+            "zoomToMouseLocation": false,
+            "wheelDeltaPercentage": 0
+        },
+        "ArcRotateCameraPointersInput": {
+            "tags": null,
+            "buttons": [
+                0,
+                1,
+                2
+            ],
+            "angularSensibilityX": 1000,
+            "angularSensibilityY": 1000,
+            "pinchPrecision": 12,
+            "pinchDeltaPercentage": 0,
+            "useNaturalPinchZoom": false,
+            "panningSensibility": 1000,
+            "pinchZoom": true,
+            "multiTouchPanning": true,
+            "multiTouchPanAndZoom": true
+        }
+    },
+    "animations": [],
+    "ranges": [],
+    "isEnabled": true
+}

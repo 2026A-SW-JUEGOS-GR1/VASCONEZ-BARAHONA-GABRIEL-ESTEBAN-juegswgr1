@@ -1,0 +1,98 @@
+{
+    "tags": null,
+    "ellipsoid": [
+        0.5,
+        1,
+        0.5
+    ],
+    "ellipsoidOffset": [
+        0,
+        0,
+        0
+    ],
+    "checkCollisions": false,
+    "applyGravity": false,
+    "updateUpVectorFromRotation": false,
+    "rotation": [
+        0.12705782789924167,
+        1.2269197642883887,
+        0
+    ],
+    "speed": 2,
+    "position": [
+        824.1314099985132,
+        425.36866830957746,
+        -612.8580059793126
+    ],
+    "upVector": [
+        0,
+        1,
+        0
+    ],
+    "fov": 0.8,
+    "projectionPlaneTilt": 0,
+    "minZ": 1,
+    "maxZ": 10000,
+    "inertia": 0.9,
+    "mode": 0,
+    "layerMask": 268435455,
+    "fovMode": 0,
+    "cameraRigMode": 0,
+    "ignoreCameraMaxZ": false,
+    "name": "StereoscopicCamera",
+    "id": "17ade897-2efb-41d5-8d18-20b0737319f7",
+    "state": "",
+    "metadata": {
+        "sensorSize": 36,
+        "focalLength": 42.574003560703986,
+        "scripts": [
+            {
+                "enabled": true,
+                "key": "scripts/ProjStereoscopicCamera/LaberintoTiempo.ts",
+                "_id": "b83df116-f04b-4818-bc58-ecb5a54ee30b"
+            }
+        ]
+    },
+    "uniqueId": 1784607498921,
+    "type": "UniversalCamera",
+    "inputsmgr": {
+        "FreeCameraKeyboardMoveInput": {
+            "tags": null,
+            "keysUp": [
+                38
+            ],
+            "keysUpward": [
+                33
+            ],
+            "keysDown": [
+                40
+            ],
+            "keysDownward": [
+                34
+            ],
+            "keysLeft": [
+                37
+            ],
+            "keysRight": [
+                39
+            ],
+            "rotationSpeed": 0.5,
+            "keysRotateLeft": [],
+            "keysRotateRight": [],
+            "keysRotateUp": [],
+            "keysRotateDown": []
+        },
+        "FreeCameraMouseInput": {
+            "tags": null,
+            "buttons": [
+                0,
+                1,
+                2
+            ],
+            "angularSensibility": 2000
+        }
+    },
+    "animations": [],
+    "ranges": [],
+    "isEnabled": true
+}
